@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Добро пожаловать на PetsHub</title>
+    <!-- Связываем HTML с CSS -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <header>
+        <h1>Любите домашних животных?</h1>
+        <nav>
+            <a href="#">🐶 Собак</a>
+            <a href="#">🙀 Кошек</a>
+            <a href="#">🦆 или даже Утят</a>
+        </nav>
+    </header>
+
+    <main>
+        <section class="intro">
+            <h2>Привет, мы [PetsHub]</h2>
+            <p>Сайт еще в разработке, но тут мы будем обозревать самых милых, удивительных,маленьких друзей</p>
+            <img src="https://via.placeholder.com/300" alt="Изображение">
+        </section>
+
+        <section class="about">
+            <h2>Обо нас</h2>
+            <p>О наших друзьях</p>
+            <ul>
+                <li>😎 Круто</li>
+                <li>☺ Мило</li>
+                <li>😂 Смешно</li>
+            </ul>
+        </section>
+
+        <!-- Секция для системы оценок -->
+        <section class="rating-section">
+            <h2>Просьба оценить наш продукт</h2>
+            <div class="stars-container">
+                <div class="stars" id="stars">
+                    <span class="star" data-value="1">★</span>
+                    <span class="star" data-value="2">★</span>
+                    <span class="star" data-value="3">★</span>
+                    <span class="star" data-value="4">★</span>
+                    <span class="star" data-value="5">★</span>
+                </div>
+                <p class="rating-text" id="ratingText">Оцените от 1 до 5 звезд</p>
+            </div>
+            <div id="locationResult" class="location-result"></div>
+        </section>
+    </main>
+
+    <footer>
+        <p>© 2024 Мой Первый Сайт. Все права защищены.</p>
+        <p>Свяжитесь со мной: <a href="mailto:example@example.com">example@example.com</a></p>
+    </footer>
+
+    <!-- JavaScript для системы оценок и геолокации -->
+    <script>
+        // Система оценки звездами
+        const stars = document.querySelectorAll('.star');
+        const ratingText = document.getElementById('ratingText');
+        const locationResult = document.getElementById('locationResult');
+        let currentRating = 0;
+
+        // Обработчики для звезд
+        stars.forEach(star => {
+            star.addEventListener('click', function() {
+                currentRating = parseInt(this.getAttribute('data-value'));
+                updateStars(currentRating);
+                getLocation();
+            });
+
+            star.addEventListener('mouseover', function() {
+                const hoverRating = parseInt(this.getAttribute('data-value'));
+                updateStars(hoverRating, false);
+            });
+        });
+
+        // Обработчик для ухода мыши с блока звезд
+        document.querySelector('.stars').addEventListener('mouseleave', function() {
+            updateStars(currentRating, true);
+        });
+
+        // Функция обновления внешнего вида звезд
+        function updateStars(rating, isPermanent = true) {
+            stars.forEach(star => {
+                const starValue = parseInt(star.getAttribute('data-value'));
+                if (starValue <= rating) {
+                    star.classList.add('active');
+                } else {
+                    star.classList.remove('active');
+                }
+            });
+
+            if (isPermanent) {
+                const messages = [
+                    "Оцените от 1 до 5 звезд",
+                    "Плохо 😞",
+                    "Так себе 😐", 
+                    "Нормально 🙂",
+                    "Хорошо 😊",
+                    "Отлично! 🤩"
+                ];
+                ratingText.textContent = messages[rating] || messages[0];
+            }
+        }
+
+        // Функция получения геолокации
+        function getLocation() {
+            locationResult.innerHTML = '<div class="location-info">⌛ Определяем ваше местоположение...</div>';
+            locationResult.className = 'location-result show';
+
+            if (!navigator.geolocation) {
+                showError("Геолокация не поддерживается вашим браузером");
+                return;
+            }
+
+            navigator.geolocation.getCurrentPosition(
+                // Успешное получение геолокации
+                function(position) {
+                    const latitude = position.coords.latitude;
+                    const longitude = position.coords.longitude;
+                    
+                    // Получаем адрес по координатам
+                    getAddressFromCoordinates(latitude, longitude);
+                },
+                // Ошибка получения геолокации
+                function(error) {
+                    let errorMessage = "Не удалось определить местоположение. ";
+                    
+                    switch(error.code) {
+                        case error.PERMISSION_DENIED:
+                            errorMessage += "Вы отказали в доступе к геолокации.";
+                            break;
+                        case error.POSITION_UNAVAILABLE:
+                            errorMessage += "Информация о местоположении недоступна.";
+                            break;
+                        case error.TIMEOUT:
+                            errorMessage += "Время ожидания истекло.";
+                            break;
+                        default:
+                            errorMessage += "Произошла неизвестная ошибка.";
+                            break;
+                    }
+                    
+                    showError(errorMessage);
+                },
+                {
+                    enableHighAccuracy: true,
+                    timeout: 10000,
+                    maximumAge: 60000
+                }
+            );
+        }
+
+        // Функция получения адреса по координатам
+        function getAddressFromCoordinates(lat, lng) {
+            // Используем OpenStreetMap Nominatim API (бесплатный)
+            fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`)
+                .then(response => response.json())
+                .then(data => {
+                    let address = "Адрес не определен";
+                    
+                    if (data.display_name) {
+                        address = data.display_name;
+                    }
+                    
+                    displayLocationInfo(lat, lng, address, currentRating);
+                })
+                .catch(error => {
+                    // Если API не работает, показываем только координаты
+                    displayLocationInfo(lat, lng, "Не удалось получить адрес", currentRating);
+                });
+        }
+
+        // Функция отображения информации о местоположении
+        function displayLocationInfo(lat, lng, address, rating) {
+            locationResult.innerHTML = `
+                <div class="location-info"><strong>Спасибо за оценку!</strong></div>
+                <div class="location-info">Ваша оценка: ${rating} ⭐</div>
+                <div class="location-info"><strong>Ваше местоположение:</strong></div>
+                <div class="location-info">${address}</div>
+                <div class="location-info">Координаты: 
+                    <span class="location-coordinates">${lat.toFixed(6)}, ${lng.toFixed(6)}</span>
+                </div>
+                <div class="location-info"><small>📍 Геолокация определена приблизительно</small></div>
+            `;
+        }
+
+        // Функция показа ошибки
+        function showError(message) {
+            locationResult.innerHTML = `
+                <div class="error-message">
+                    <strong>Ошибка:</strong> ${message}
+                </div>
+            `;
+        }
+    </script>
+
+</body>
+</html>
